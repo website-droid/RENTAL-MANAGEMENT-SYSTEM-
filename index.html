@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+  <title>🏢 KeRent Pro | Kenya Rental Management System</title>
+  <!-- Tailwind + Font Awesome + Google Fonts + Chart.js (for enhanced dashboard) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+  <style>
+    * { font-family: 'Inter', sans-serif; }
+    body { background: #f0f2f5; }
+    .card-hover { transition: all 0.2s ease; }
+    .card-hover:hover { transform: translateY(-3px); box-shadow: 0 15px 25px -12px rgba(0,0,0,0.15); }
+    .modal-backdrop { background-color: rgba(0,0,0,0.5); backdrop-filter: blur(2px); }
+    .tab-active { border-bottom: 3px solid #2563eb; color: #1e293b; font-weight: 600; background-color: #ffffff; }
+    .scrollbar-thin::-webkit-scrollbar { height: 4px; width: 4px; }
+    .lease-expiring { animation: pulseWarning 1.5s infinite; }
+    @keyframes pulseWarning { 0% { background-color: #fef9c3; } 100% { background-color: #fde047; } }
+  </style>
+</head>
+<body class="antialiased">
+
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 md:py-8">
+    <!-- Header with Kenya flag accent -->
+    <div class="flex flex-wrap justify-between items-center mb-6 gap-3">
+      <div class="flex items-center gap-3">
+        <div class="flex gap-0.5">
+          <div class="w-2 h-7 bg-black rounded-l"></div><div class="w-2 h-7 bg-red-600"></div><div class="w-2 h-7 bg-green-600 rounded-r"></div>
+        </div>
+        <h1 class="text-2xl md:text-3xl font-bold text-slate-800">KeRent <span class="text-blue-600">Pro</span><span class="text-sm font-normal text-gray-500 ml-2">Kenya RMS</span></h1>
+      </div>
+      <div class="flex gap-2 text-sm bg-white px-3 py-1.5 rounded-full shadow-sm text-gray-600">
+        <i class="fas fa-database"></i> <span>LocalStorage · KES</span>
+        <i class="fas fa-shield-alt ml-2 text-green-600"></i>
+      </div>
+    </div>
+
+    <!-- Tabs (admin modules) -->
+    <div class="flex flex-wrap gap-1 border-b border-gray-200 bg-gray-50/80 rounded-t-xl px-2 pt-2 overflow-x-auto">
+      <button data-tab="dashboard" class="tab-btn px-5 py-2.5 text-sm font-medium rounded-t-lg transition-all flex items-center gap-2 whitespace-nowrap"><i class="fas fa-chart-pie"></i> Dashboard</button>
+      <button data-tab="properties" class="tab-btn px-5 py-2.5 text-sm font-medium rounded-t-lg transition-all flex items-center gap-2 whitespace-nowrap"><i class="fas fa-building"></i> Properties</button>
+      <button data-tab="tenants" class="tab-btn px-5 py-2.5 text-sm font-medium rounded-t-lg transition-all flex items-center gap-2 whitespace-nowrap"><i class="fas fa-users"></i> Tenants</button>
+      <button data-tab="payments" class="tab-btn px-5 py-2.5 text-sm font-medium rounded-t-lg transition-all flex items-center gap-2 whitespace-nowrap"><i class="fas fa-receipt"></i> Rent Payments</button>
+      <button data-tab="maintenance" class="tab-btn px-5 py-2.5 text-sm font-medium rounded-t-lg transition-all flex items-center gap-2 whitespace-nowrap"><i class="fas fa-tools"></i> Maintenance</button>
+      <button data-tab="expenses" class="tab-btn px-5 py-2.5 text-sm font-medium rounded-t-lg transition-all flex items-center gap-2 whitespace-nowrap"><i class="fas fa-chart-line"></i> Expenses</button>
+    </div>
+
+    <!-- Dynamic Content Area -->
+    <div class="bg-white rounded-b-xl rounded-tr-xl shadow-xl p-5 md:p-6 min-h-[580px]">
+      <div id="dashboardTab" class="tab-content hidden"></div>
+      <div id="propertiesTab" class="tab-content hidden"></div>
+      <div id="tenantsTab" class="tab-content hidden"></div>
+      <div id="paymentsTab" class="tab-content hidden"></div>
+      <div id="maintenanceTab" class="tab-content hidden"></div>
+      <div id="expensesTab" class="tab-content hidden"></div>
+    </div>
+  </div>
+
+  <!-- MODALS -->
+  <!-- Property Modal -->
+  <div id="propertyModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop">
+    <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl max-h-[90vh] overflow-y-auto"><div class="flex justify-between items-center p-5 border-b"><h3 class="text-xl font-semibold" id="propertyModalTitle">Property</h3><button class="close-modal text-gray-400 text-2xl">&times;</button></div>
+    <form id="propertyForm" class="p-5 space-y-4"><input type="hidden" id="propertyId"><div><label>Property Name *</label><input type="text" id="propName" required class="w-full border rounded-lg p-2"></div><div><label>Address *</label><input type="text" id="propAddress" required class="w-full border rounded-lg p-2"></div><div><label>Monthly Rent (KES) *</label><input type="number" id="propRent" step="0.01" required class="w-full border rounded-lg p-2"></div><div><label>Assigned Tenant</label><select id="propTenantId" class="w-full border rounded-lg p-2"><option value="">-- Vacant --</option></select></div><div><label>Lease Start</label><input type="date" id="propLeaseStart" class="w-full border rounded-lg p-2"></div><div><label>Lease End</label><input type="date" id="propLeaseEnd" class="w-full border rounded-lg p-2"></div><div class="flex justify-end gap-3"><button type="button" class="close-modal px-4 py-2 border rounded-lg">Cancel</button><button type="submit" class="bg-blue-600 text-white px-5 py-2 rounded-lg">Save</button></div></form></div>
+  </div>
+  <!-- Tenant Modal -->
+  <div id="tenantModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop"><div class="bg-white rounded-2xl max-w-md w-full"><div class="flex justify-between p-5 border-b"><h3 id="tenantModalTitle">Tenant</h3><button class="close-tenant-modal text-2xl">&times;</button></div><form id="tenantForm" class="p-5 space-y-4"><input type="hidden" id="tenantId"><div><label>Full Name *</label><input type="text" id="tenantName" required class="w-full border rounded-lg p-2"></div><div><label>Email *</label><input type="email" id="tenantEmail" required class="w-full border rounded-lg p-2"></div><div><label>Phone (Safaricom/Airtel) *</label><input type="text" id="tenantPhone" required class="w-full border rounded-lg p-2"></div><div><label>M-PESA Registered Name (optional)</label><input type="text" id="tenantMpesa" class="w-full border rounded-lg p-2"></div><div class="flex justify-end gap-3"><button type="button" class="close-tenant-modal px-4 py-2 border rounded-lg">Cancel</button><button type="submit" class="bg-blue-600 text-white px-5 py-2 rounded-lg">Save</button></div></form></div></div>
+  <!-- Payment Modal -->
+  <div id="paymentModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop"><div class="bg-white rounded-2xl max-w-md w-full"><div class="flex justify-between p-5 border-b"><h3>Record Rent Payment (KES)</h3><button class="close-payment-modal text-2xl">&times;</button></div><form id="paymentForm" class="p-5 space-y-4"><div><label>Property *</label><select id="paymentPropertyId" required class="w-full border rounded-lg p-2"></select></div><div><label>Amount (KES) *</label><input type="number" id="paymentAmount" step="0.01" required class="w-full border rounded-lg p-2"></div><div><label>Payment Date *</label><input type="date" id="paymentDate" required class="w-full border rounded-lg p-2"></div><div><label>M-PESA Transaction Code (optional)</label><input type="text" id="paymentMpesaCode" class="w-full border rounded-lg p-2" placeholder="e.g., QWERTY123"></div><div><label>Notes</label><input type="text" id="paymentNotes" class="w-full border rounded-lg p-2"></div><div class="flex justify-end gap-3"><button type="button" class="close-payment-modal px-4 py-2 border rounded-lg">Cancel</button><button type="submit" class="bg-emerald-600 text-white px-5 py-2 rounded-lg">Record</button></div></form></div></div>
+  <!-- Maintenance Modal -->
+  <div id="maintenanceModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop"><div class="bg-white rounded-2xl max-w-lg w-full"><div class="flex justify-between p-5 border-b"><h3>Maintenance Request</h3><button class="close-maintenance-modal text-2xl">&times;</button></div><form id="maintenanceForm" class="p-5 space-y-4"><input type="hidden" id="maintId"><div><label>Property *</label><select id="maintPropertyId" required class="w-full border rounded-lg p-2"></select></div><div><label>Issue Title *</label><input type="text" id="maintTitle" required class="w-full border rounded-lg p-2" placeholder="e.g., Leaking pipe"></div><div><label>Description</label><textarea id="maintDesc" rows="2" class="w-full border rounded-lg p-2"></textarea></div><div><label>Priority</label><select id="maintPriority" class="w-full border rounded-lg p-2"><option value="Low">Low</option><option value="Medium" selected>Medium</option><option value="High">High</option><option value="Urgent">Urgent</option></select></div><div><label>Status</label><select id="maintStatus" class="w-full border rounded-lg p-2"><option value="Pending">Pending</option><option value="In Progress">In Progress</option><option value="Completed">Completed</option></select></div><div><label>Assigned To (optional)</label><input type="text" id="maintAssigned" class="w-full border rounded-lg p-2" placeholder="e.g., Handyman John"></div><div><label>Estimated Cost (KES)</label><input type="number" id="maintCost" step="0.01" class="w-full border rounded-lg p-2"></div><div class="flex justify-end gap-3"><button type="button" class="close-maintenance-modal px-4 py-2 border rounded-lg">Cancel</button><button type="submit" class="bg-amber-600 text-white px-5 py-2 rounded-lg">Save Request</button></div></form></div></div>
+  <!-- Expense Modal -->
+  <div id="expenseModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop"><div class="bg-white rounded-2xl max-w-md w-full"><div class="flex justify-between p-5 border-b"><h3>Record Expense (KES)</h3><button class="close-expense-modal text-2xl">&times;</button></div><form id="expenseForm" class="p-5 space-y-4"><input type="hidden" id="expenseId"><div><label>Property (optional)</label><select id="expensePropertyId" class="w-full border rounded-lg p-2"><option value="">General / Office</option></select></div><div><label>Category *</label><select id="expenseCategory" required class="w-full border rounded-lg p-2"><option value="Repairs">Repairs</option><option value="Utilities">Utilities (Water/Electricity)</option><option value="Cleaning">Cleaning</option><option value="Agency Fees">Agency Fees</option><option value="Legal">Legal</option><option value="Other">Other</option></select></div><div><label>Description *</label><input type="text" id="expenseDesc" required class="w-full border rounded-lg p-2"></div><div><label>Amount (KES) *</label><input type="number" id="expenseAmount" step="0.01" required class="w-full border rounded-lg p-2"></div><div><label>Date *</label><input type="date" id="expenseDate" required class="w-full border rounded-lg p-2"></div><div class="flex justify-end gap-3"><button type="button" class="close-expense-modal px-4 py-2 border rounded-lg">Cancel</button><button type="submit" class="bg-rose-600 text-white px-5 py-2 rounded-lg">Save Expense</button></div></form></div></div>
+
+  <script>
+    // ---------- DATA MODELS ----------
+    let properties = [], tenants = [], payments = [], maintenance = [], expenses = [];
+
+    function loadData() {
+      properties = JSON.parse(localStorage.getItem("kerent_properties") || "[]");
+      tenants = JSON.parse(localStorage.getItem("kerent_tenants") || "[]");
+      payments = JSON.parse(localStorage.getItem("kerent_payments") || "[]");
+      maintenance = JSON.parse(localStorage.getItem("kerent_maintenance") || "[]");
+      expenses = JSON.parse(localStorage.getItem("kerent_expenses") || "[]");
+      if (properties.length === 0 && tenants.length === 0) initSampleData();
+    }
+    function initSampleData() {
+      properties = [
+        { id: "p1", name: "Kilimani Heights", address: "Argwings Kodhek Rd, Nairobi", monthlyRent: 35000, tenantId: "t1", leaseStart: "2024-01-01", leaseEnd: "2025-12-31" },
+        { id: "p2", name: "Westlands Executive", address: "Waiyaki Way, Nairobi", monthlyRent: 55000, tenantId: "t2", leaseStart: "2024-03-01", leaseEnd: "2025-03-01" },
+        { id: "p3", name: "Mombasa Rd Apartments", address: "Likoni Rd, Mombasa", monthlyRent: 22000, tenantId: null, leaseStart: "", leaseEnd: "" },
+        { id: "p4", name: "Eldoret Townhouse", address: "Uganda Rd, Eldoret", monthlyRent: 18000, tenantId: "t3", leaseStart: "2024-05-15", leaseEnd: "2025-05-15" }
+      ];
+      tenants = [
+        { id: "t1", name: "James Otieno", email: "james@example.com", phone: "0712345678", mpesaName: "James Otieno" },
+        { id: "t2", name: "Mary Wambui", email: "mary.w@example.com", phone: "0722334455", mpesaName: "Mary Wambui" },
+        { id: "t3", name: "Peter Mwangi", email: "peter@example.com", phone: "0744556677", mpesaName: "Peter Mwangi" }
+      ];
+      payments = [
+        { id: "pay1", propertyId: "p1", amount: 35000, date: "2025-02-01", mpesaCode: "QWE123", notes: "Feb rent" },
+        { id: "pay2", propertyId: "p1", amount: 35000, date: "2025-01-05", mpesaCode: "ASD456", notes: "Jan rent" },
+        { id: "pay3", propertyId: "p2", amount: 55000, date: "2025-02-10", mpesaCode: "ZXC789", notes: "February full" }
+      ];
+      maintenance = [
+        { id: "m1", propertyId: "p1", title: "Leaking bathroom tap", description: "Master bathroom", priority: "Medium", status: "In Progress", assignedTo: "John Fundi", estimatedCost: 2500, createdAt: "2025-02-10" },
+        { id: "m2", propertyId: "p2", title: "Electrical socket sparking", description: "Living room", priority: "High", status: "Pending", assignedTo: "", estimatedCost: 0, createdAt: "2025-02-18" }
+      ];
+      expenses = [
+        { id: "e1", propertyId: "p1", category: "Repairs", description: "Fix water heater", amount: 4500, date: "2025-02-15" },
+        { id: "e2", propertyId: null, category: "Utilities", description: "Office internet", amount: 3500, date: "2025-02-01" }
+      ];
+      saveAll();
+    }
+    function saveAll() {
+      localStorage.setItem("kerent_properties", JSON.stringify(properties));
+      localStorage.setItem("kerent_tenants", JSON.stringify(tenants));
+      localStorage.setItem("kerent_payments", JSON.stringify(payments));
+      localStorage.setItem("kerent_maintenance", JSON.stringify(maintenance));
+      localStorage.setItem("kerent_expenses", JSON.stringify(expenses));
+    }
+
+    // helpers
+    function getTenantName(id) { let t = tenants.find(t=>t.id===id); return t ? t.name : "Vacant"; }
+    function getPropertyName(id) { let p = properties.find(p=>p.id===id); return p ? p.name : "N/A"; }
+    function getTotalPaidRent() { return payments.reduce((s,p)=>s+p.amount,0); }
+    function getTotalExpenses() { return expenses.reduce((s,e)=>s+e.amount,0); }
+    function getOccupiedCount() { return properties.filter(p=>p.tenantId && tenants.some(t=>t.id===p.tenantId)).length; }
+    function getMonthlyExpected() { return properties.reduce((sum,p)=> { if(p.tenantId && tenants.some(t=>t.id===p.tenantId)) return sum + p.monthlyRent; return sum; },0); }
+    function getLeasesExpiringSoon(days=30) { let today = new Date(); let threshold = new Date(); threshold.setDate(today.getDate()+days); return properties.filter(p=> p.leaseEnd && new Date(p.leaseEnd) <= threshold && new Date(p.leaseEnd) >= today && p.tenantId); }
+    
+    // Render + Tabs
+    let activeTab = "dashboard";
+    let revenueChart = null;
+    function renderCurrentTab() {
+      if(activeTab==="dashboard") renderDashboard();
+      else if(activeTab==="properties") renderProperties();
+      else if(activeTab==="tenants") renderTenants();
+      else if(activeTab==="payments") renderPayments();
+      else if(activeTab==="maintenance") renderMaintenance();
+      else if(activeTab==="expenses") renderExpenses();
+    }
+    function renderDashboard() {
+      const container = document.getElementById("dashboardTab");
+      let totalRentCollected = getTotalPaidRent();
+      let totalExp = getTotalExpenses();
+      let net = totalRentCollected - totalExp;
+      let occupancy = properties.length ? ((getOccupiedCount()/properties.length)*100).toFixed(0) : 0;
+      let pendingMaintenance = maintenance.filter(m=> m.status!=="Completed").length;
+      let expiringLeases = getLeasesExpiringSoon(30);
+      // chart data: last 6 months rent collection
+      let last6Months = [];
+      let today = new Date();
+      for(let i=5; i>=0; i--) { let d = new Date(today.getFullYear(), today.getMonth()-i, 1); let mon = d.toLocaleString('default', {month:'short'}); let total=0; payments.forEach(p=> { let pDate = new Date(p.date); if(pDate.getMonth()===d.getMonth() && pDate.getFullYear()===d.getFullYear()) total+=p.amount; }); last6Months.push({month: mon, amount: total}); }
+      container.innerHTML = `<div class="space-y-6"><div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"><div class="bg-blue-50 p-4 rounded-xl"><p class="text-gray-500 text-sm">Properties</p><p class="text-2xl font-bold">${properties.length}</p><p>${getOccupiedCount()} occupied · ${properties.length-getOccupiedCount()} vacant</p><span class="text-xs">Occupancy ${occupancy}%</span></div><div class="bg-emerald-50 p-4 rounded-xl"><p class="text-gray-500">Monthly Expected Rent</p><p class="text-2xl font-bold">KES ${getMonthlyExpected().toLocaleString()}</p></div><div class="bg-purple-50 p-4 rounded-xl"><p class="text-gray-500">Total Rent Received</p><p class="text-2xl font-bold">KES ${totalRentCollected.toLocaleString()}</p></div><div class="bg-rose-50 p-4 rounded-xl"><p class="text-gray-500">Net Income (Rent - Expenses)</p><p class="text-2xl font-bold ${net>=0?'text-green-700':'text-red-600'}">KES ${net.toLocaleString()}</p></div></div><div class="grid md:grid-cols-2 gap-5"><div class="bg-white border rounded-xl p-4"><h3 class="font-semibold flex gap-2"><i class="fas fa-chart-line text-blue-500"></i> Rent Collection Trend (KES)</h3><canvas id="revenueChart" height="200"></canvas></div><div class="bg-white border rounded-xl p-4"><h3 class="font-semibold"><i class="fas fa-exclamation-triangle text-amber-500"></i> Lease Expiry Alerts (next 30 days)</h3>${expiringLeases.length===0?'<p class="text-sm text-gray-400 mt-2">No leases expiring soon.</p>':expiringLeases.map(l=>`<div class="border-l-4 border-red-400 bg-red-50 p-2 mt-2 text-sm"><strong>${l.name}</strong> - ${l.address}<br>Tenant: ${getTenantName(l.tenantId)}<br>Expires: ${l.leaseEnd}</div>`).join('')}<div class="mt-4"><h4 class="font-medium">Pending Maintenance: ${pendingMaintenance}</h4><a href="#" class="text-blue-600 text-sm" id="gotoMaintDash">Go to Maintenance →</a></div></div></div><div class="grid md:grid-cols-2 gap-5"><div class="bg-white border rounded-xl p-4"><h3><i class="fas fa-wrench"></i> Recent Maintenance</h3><ul class="text-sm space-y-1 mt-2">${maintenance.slice(0,3).map(m=>`<li>🔧 ${m.title} - ${m.status} (${m.priority})</li>`).join('')||'<li class="text-gray-400">No requests'}</ul></div><div class="bg-white border rounded-xl p-4"><h3><i class="fas fa-coins"></i> Recent Expenses</h3><ul class="text-sm space-y-1 mt-2">${expenses.slice(0,3).map(e=>`<li>📉 ${e.description} - KES ${e.amount.toLocaleString()}</li>`).join('')||'<li>No expenses'}</ul></div></div></div>`;
+      // chart
+      const ctx = document.getElementById('revenueChart')?.getContext('2d');
+      if(ctx) { if(revenueChart) revenueChart.destroy(); revenueChart = new Chart(ctx, { type: 'bar', data: { labels: last6Months.map(m=>m.month), datasets: [{ label: 'Rent Collected (KES)', data: last6Months.map(m=>m.amount), backgroundColor: '#3b82f6' }] }, options: { responsive: true, maintainAspectRatio: true } }); }
+      document.getElementById("gotoMaintDash")?.addEventListener("click",(e)=>{e.preventDefault(); switchTab("maintenance");});
+    }
+    function renderProperties() { let html = `<div class="flex justify-end mb-4"><button id="addPropBtn" class="bg-blue-600 text-white px-4 py-2 rounded-lg"><i class="fas fa-plus"></i> Add Property</button></div><div class="grid md:grid-cols-2 gap-4">`; properties.forEach(p=> { let tenantName = p.tenantId ? getTenantName(p.tenantId) : "🏠 Vacant"; let leaseWarning = (p.leaseEnd && new Date(p.leaseEnd) < new Date(new Date().setDate(new Date().getDate()+30))) ? "border-l-4 border-red-400" : ""; html+=`<div class="border rounded-xl p-4 shadow-sm ${leaseWarning}"><div class="flex justify-between"><h3 class="font-bold">${escapeHtml(p.name)}</h3><span class="bg-gray-100 px-2 py-0.5 rounded-full text-sm">KES ${p.monthlyRent.toLocaleString()}</span></div><p class="text-sm text-gray-500">${escapeHtml(p.address)}</p><p>Tenant: ${tenantName}</p><p class="text-xs">Lease: ${p.leaseStart||'—'} to ${p.leaseEnd||'—'}</p><div class="flex gap-2 mt-2"><button data-id="${p.id}" class="editPropBtn text-blue-600 text-sm"><i class="fas fa-edit"></i> Edit</button><button data-id="${p.id}" class="deletePropBtn text-red-500 text-sm"><i class="fas fa-trash"></i> Del</button><button data-id="${p.id}" class="recordPayPropBtn text-emerald-600 text-sm"><i class="fas fa-money-bill"></i> Pay</button></div></div>`; }); html+=`</div>`; document.getElementById("propertiesTab").innerHTML=html; attachPropEvents(); }
+    function attachPropEvents() { document.getElementById("addPropBtn")?.addEventListener("click",()=>openPropertyModal()); document.querySelectorAll(".editPropBtn").forEach(btn=>btn.addEventListener("click",(e)=>{openPropertyModal(btn.getAttribute("data-id"));})); document.querySelectorAll(".deletePropBtn").forEach(btn=>btn.addEventListener("click",(e)=>{if(confirm("Delete property?")) deletePropertyById(btn.getAttribute("data-id"));})); document.querySelectorAll(".recordPayPropBtn").forEach(btn=>btn.addEventListener("click",(e)=>{openPaymentModal(btn.getAttribute("data-id"));})); }
+    function renderTenants() { let html=`<div class="flex justify-end mb-4"><button id="addTenantBtn" class="bg-blue-600 text-white px-4 py-2 rounded-lg"><i class="fas fa-user-plus"></i> Add Tenant</button></div><div class="grid md:grid-cols-2 gap-4">`; tenants.forEach(t=>{html+=`<div class="border rounded-xl p-4"><h3 class="font-semibold">${escapeHtml(t.name)}</h3><p><i class="fas fa-envelope"></i> ${escapeHtml(t.email)}</p><p><i class="fas fa-phone"></i> ${escapeHtml(t.phone)}</p>${t.mpesaName?`<p><i class="fas fa-mobile-alt"></i> M-PESA: ${escapeHtml(t.mpesaName)}</p>`:''}<div class="mt-2 flex gap-2"><button data-id="${t.id}" class="editTenantBtn text-blue-600">Edit</button><button data-id="${t.id}" class="deleteTenantBtn text-red-500">Delete</button></div></div>`;}); html+=`</div>`; document.getElementById("tenantsTab").innerHTML=html; document.getElementById("addTenantBtn")?.addEventListener("click",()=>openTenantModal()); document.querySelectorAll(".editTenantBtn").forEach(btn=>btn.addEventListener("click",()=>openTenantModal(btn.getAttribute("data-id")))); document.querySelectorAll(".deleteTenantBtn").forEach(btn=>btn.addEventListener("click",()=>{if(confirm("Delete tenant? Unassign from properties")) deleteTenantById(btn.getAttribute("data-id"));})); }
+    function renderPayments() { let html=`<div class="flex justify-end mb-4"><button id="addPayBtn" class="bg-emerald-600 text-white px-4 py-2 rounded-lg"><i class="fas fa-plus"></i> Record Payment</button></div><table class="min-w-full border"><thead class="bg-gray-100"><tr><th>Date</th><th>Property</th><th>Amount (KES)</th><th>M-PESA Code</th><th>Notes</th><th></th></tr></thead><tbody>${payments.map(p=>`<tr><td>${p.date}</td><td>${getPropertyName(p.propertyId)}</td><td class="font-bold">${p.amount.toLocaleString()}</td><td>${p.mpesaCode||'-'}</td><td>${p.notes||'-'}</td><td><button data-id="${p.id}" class="deletePaymentBtn text-red-500"><i class="fas fa-times"></i></button></td></tr>`).join('')||'<tr><td colspan="6" class="text-center p-4">No payments</td></tr>'}</tbody></table>`; document.getElementById("paymentsTab").innerHTML=html; document.getElementById("addPayBtn")?.addEventListener("click",()=>openPaymentModal()); document.querySelectorAll(".deletePaymentBtn").forEach(btn=>btn.addEventListener("click",()=>{if(confirm("Delete payment?")) deletePaymentById(btn.getAttribute("data-id"));})); }
+    function renderMaintenance() { let html=`<div class="flex justify-end mb-4"><button id="addMaintBtn" class="bg-amber-600 text-white px-4 py-2 rounded-lg"><i class="fas fa-plus"></i> New Request</button></div><div class="grid gap-3">`; maintenance.forEach(m=>{html+=`<div class="border rounded-lg p-3"><div class="flex justify-between"><span class="font-semibold">${escapeHtml(m.title)}</span><span class="text-xs px-2 py-0.5 rounded-full ${m.priority==='Urgent'?'bg-red-200':m.priority==='High'?'bg-orange-200':'bg-gray-100'}">${m.priority}</span></div><div>Property: ${getPropertyName(m.propertyId)}</div><div>Status: ${m.status} | Assigned: ${m.assignedTo||'-'} | Est. Cost: KES ${m.estimatedCost||0}</div><div class="text-sm">${escapeHtml(m.description)}</div><div class="mt-2 flex gap-2"><button data-id="${m.id}" class="editMaintBtn text-blue-600">Edit</button><button data-id="${m.id}" class="deleteMaintBtn text-red-500">Delete</button></div></div>`;}); html+=`</div>`; document.getElementById("maintenanceTab").innerHTML=html; document.getElementById("addMaintBtn")?.addEventListener("click",()=>openMaintenanceModal()); document.querySelectorAll(".editMaintBtn").forEach(btn=>btn.addEventListener("click",()=>openMaintenanceModal(btn.getAttribute("data-id")))); document.querySelectorAll(".deleteMaintBtn").forEach(btn=>btn.addEventListener("click",()=>{if(confirm("Delete request?")) deleteMaintenanceById(btn.getAttribute("data-id"));})); }
+    function renderExpenses() { let html=`<div class="flex justify-end mb-4"><button id="addExpenseBtn" class="bg-rose-600 text-white px-4 py-2 rounded-lg"><i class="fas fa-plus"></i> Add Expense</button></div><table class="min-w-full border"><thead><tr><th>Date</th><th>Property</th><th>Category</th><th>Description</th><th>Amount (KES)</th><th></th></tr></thead><tbody>${expenses.map(e=>`<tr><td>${e.date}</td><td>${e.propertyId?getPropertyName(e.propertyId):'General'}</td><td>${e.category}</td><td>${escapeHtml(e.description)}</td><td class="font-bold">${e.amount.toLocaleString()}</td><td><button data-id="${e.id}" class="deleteExpenseBtn text-red-500"><i class="fas fa-trash"></i></button></td></tr>`).join('')||'<tr><td colspan="6" class="text-center">No expenses</td></tr>'}</tbody></table>`; document.getElementById("expensesTab").innerHTML=html; document.getElementById("addExpenseBtn")?.addEventListener("click",()=>openExpenseModal()); document.querySelectorAll(".deleteExpenseBtn").forEach(btn=>btn.addEventListener("click",()=>{if(confirm("Delete expense?")) deleteExpenseById(btn.getAttribute("data-id"));})); }
+
+    // CRUD helpers
+    function deletePropertyById(id) { properties = properties.filter(p=>p.id!==id); payments = payments.filter(p=>p.propertyId!==id); maintenance = maintenance.filter(m=>m.propertyId!==id); saveAll(); renderCurrentTab(); }
+    function deleteTenantById(id) { properties.forEach(p=>{if(p.tenantId===id) p.tenantId=null;}); tenants = tenants.filter(t=>t.id!==id); saveAll(); renderCurrentTab(); }
+    function deletePaymentById(id) { payments = payments.filter(p=>p.id!==id); saveAll(); renderCurrentTab(); }
+    function deleteMaintenanceById(id) { maintenance = maintenance.filter(m=>m.id!==id); saveAll(); renderCurrentTab(); }
+    function deleteExpenseById(id) { expenses = expenses.filter(e=>e.id!==id); saveAll(); renderCurrentTab(); }
+
+    function saveProperty(data) { if(!data.id) data.id="p_"+Date.now(); let idx = properties.findIndex(p=>p.id===data.id); if(idx!==-1) properties[idx]=data; else properties.push(data); saveAll(); renderCurrentTab(); }
+    function saveTenant(data) { if(!data.id) data.id="t_"+Date.now(); let idx=tenants.findIndex(t=>t.id===data.id); if(idx!==-1) tenants[idx]=data; else tenants.push(data); saveAll(); renderCurrentTab(); }
+    function savePayment(data) { data.id="pay_"+Date.now(); payments.push(data); saveAll(); renderCurrentTab(); }
+    function saveMaintenance(data) { if(!data.id) { data.id="m_"+Date.now(); data.createdAt=new Date().toISOString().slice(0,10); } let idx=maintenance.findIndex(m=>m.id===data.id); if(idx!==-1) maintenance[idx]=data; else maintenance.push(data); saveAll(); renderCurrentTab(); }
+    function saveExpense(data) { if(!data.id) data.id="e_"+Date.now(); let idx=expenses.findIndex(e=>e.id===data.id); if(idx!==-1) expenses[idx]=data; else expenses.push(data); saveAll(); renderCurrentTab(); }
+
+    // Modal open functions
+    function openPropertyModal(id=null){ let modal=document.getElementById("propertyModal"); let form=document.getElementById("propertyForm"); document.getElementById("propTenantId").innerHTML='<option value="">-- Vacant --</option>'+tenants.map(t=>`<option value="${t.id}">${escapeHtml(t.name)}</option>`).join(''); if(id){ let p=properties.find(x=>x.id===id); if(p){ document.getElementById("propertyId").value=p.id; document.getElementById("propName").value=p.name; document.getElementById("propAddress").value=p.address; document.getElementById("propRent").value=p.monthlyRent; if(p.tenantId) document.getElementById("propTenantId").value=p.tenantId; document.getElementById("propLeaseStart").value=p.leaseStart||''; document.getElementById("propLeaseEnd").value=p.leaseEnd||''; } }else{ document.getElementById("propertyForm").reset(); document.getElementById("propertyId").value=""; } modal.classList.remove("hidden"); modal.classList.add("flex"); form.onsubmit=(e)=>{ e.preventDefault(); saveProperty({ id:document.getElementById("propertyId").value||null, name:document.getElementById("propName").value, address:document.getElementById("propAddress").value, monthlyRent:parseFloat(document.getElementById("propRent").value), tenantId:document.getElementById("propTenantId").value||null, leaseStart:document.getElementById("propLeaseStart").value, leaseEnd:document.getElementById("propLeaseEnd").value }); modal.classList.add("hidden"); }; }
+    function openTenantModal(id=null){ let modal=document.getElementById("tenantModal"); if(id){ let t=tenants.find(x=>x.id===id); if(t){ document.getElementById("tenantId").value=t.id; document.getElementById("tenantName").value=t.name; document.getElementById("tenantEmail").value=t.email; document.getElementById("tenantPhone").value=t.phone; document.getElementById("tenantMpesa").value=t.mpesaName||''; } }else{ document.getElementById("tenantForm").reset(); document.getElementById("tenantId").value=""; } modal.classList.remove("hidden"); modal.classList.add("flex"); document.getElementById("tenantForm").onsubmit=(e)=>{ e.preventDefault(); saveTenant({ id:document.getElementById("tenantId").value||null, name:document.getElementById("tenantName").value, email:document.getElementById("tenantEmail").value, phone:document.getElementById("tenantPhone").value, mpesaName:document.getElementById("tenantMpesa").value }); modal.classList.add("hidden"); }; }
+    function openPaymentModal(prePropId=null){ let modal=document.getElementById("paymentModal"); let sel=document.getElementById("paymentPropertyId"); sel.innerHTML='<option value="">Select property</option>'+properties.map(p=>`<option value="${p.id}" ${prePropId===p.id?'selected':''}>${escapeHtml(p.name)} (KES ${p.monthlyRent.toLocaleString()})</option>`).join(''); document.getElementById("paymentAmount").value=""; document.getElementById("paymentDate").value=new Date().toISOString().slice(0,10); document.getElementById("paymentMpesaCode").value=""; document.getElementById("paymentNotes").value=""; modal.classList.remove("hidden"); modal.classList.add("flex"); document.getElementById("paymentForm").onsubmit=(e)=>{ e.preventDefault(); if(!document.getElementById("paymentPropertyId").value) return alert("Select property"); savePayment({ propertyId:document.getElementById("paymentPropertyId").value, amount:parseFloat(document.getElementById("paymentAmount").value), date:document.getElementById("paymentDate").value, mpesaCode:document.getElementById("paymentMpesaCode").value, notes:document.getElementById("paymentNotes").value }); modal.classList.add("hidden"); }; }
+    function openMaintenanceModal(id=null){ let modal=document.getElementById("maintenanceModal"); let propSel=document.getElementById("maintPropertyId"); propSel.innerHTML=properties.map(p=>`<option value="${p.id}">${escapeHtml(p.name)}</option>`).join(''); if(id){ let m=maintenance.find(x=>x.id===id); if(m){ document.getElementById("maintId").value=m.id; document.getElementById("maintPropertyId").value=m.propertyId; document.getElementById("maintTitle").value=m.title; document.getElementById("maintDesc").value=m.description||''; document.getElementById("maintPriority").value=m.priority; document.getElementById("maintStatus").value=m.status; document.getElementById("maintAssigned").value=m.assignedTo||''; document.getElementById("maintCost").value=m.estimatedCost||0; } }else{ document.getElementById("maintenanceForm").reset(); document.getElementById("maintId").value=""; } modal.classList.remove("hidden"); modal.classList.add("flex"); document.getElementById("maintenanceForm").onsubmit=(e)=>{ e.preventDefault(); saveMaintenance({ id:document.getElementById("maintId").value||null, propertyId:document.getElementById("maintPropertyId").value, title:document.getElementById("maintTitle").value, description:document.getElementById("maintDesc").value, priority:document.getElementById("maintPriority").value, status:document.getElementById("maintStatus").value, assignedTo:document.getElementById("maintAssigned").value, estimatedCost:parseFloat(document.getElementById("maintCost").value||0) }); modal.classList.add("hidden"); }; }
+    function openExpenseModal(id=null){ let modal=document.getElementById("expenseModal"); let propSel=document.getElementById("expensePropertyId"); propSel.innerHTML='<option value="">General / Office</option>'+properties.map(p=>`<option value="${p.id}">${escapeHtml(p.name)}</option>`).join(''); if(id){ let e=expenses.find(x=>x.id===id); if(e){ document.getElementById("expenseId").value=e.id; document.getElementById("expensePropertyId").value=e.propertyId||''; document.getElementById("expenseCategory").value=e.category; document.getElementById("expenseDesc").value=e.description; document.getElementById("expenseAmount").value=e.amount; document.getElementById("expenseDate").value=e.date; } }else{ document.getElementById("expenseForm").reset(); document.getElementById("expenseId").value=""; document.getElementById("expenseDate").value=new Date().toISOString().slice(0,10); } modal.classList.remove("hidden"); modal.classList.add("flex"); document.getElementById("expenseForm").onsubmit=(e)=>{ e.preventDefault(); saveExpense({ id:document.getElementById("expenseId").value||null, propertyId:document.getElementById("expensePropertyId").value||null, category:document.getElementById("expenseCategory").value, description:document.getElementById("expenseDesc").value, amount:parseFloat(document.getElementById("expenseAmount").value), date:document.getElementById("expenseDate").value }); modal.classList.add("hidden"); }; }
+
+    function escapeHtml(str){ if(!str) return ''; return str.replace(/[&<>]/g, function(m){if(m==='&') return '&amp;'; if(m==='<') return '&lt;'; if(m==='>') return '&gt;'; return m;});}
+
+    // Close modals
+    document.querySelectorAll(".close-modal, .close-tenant-modal, .close-payment-modal, .close-maintenance-modal, .close-expense-modal").forEach(btn=>btn.addEventListener("click",(e)=>{ document.querySelectorAll("[id$=Modal]").forEach(m=>m.classList.add("hidden")); }));
+    window.onclick = (e) => { if(e.target.classList?.contains("modal-backdrop")) document.querySelectorAll(".modal-backdrop").forEach(m=>m.classList.add("hidden")); };
+    function switchTab(tabId) { activeTab = tabId; document.querySelectorAll(".tab-content").forEach(el=>el.classList.add("hidden")); document.getElementById(`${tabId}Tab`).classList.remove("hidden"); document.querySelectorAll(".tab-btn").forEach(btn=>btn.classList.remove("tab-active","border-blue-500","bg-white")); document.querySelector(`[data-tab="${tabId}"]`).classList.add("tab-active","border-blue-500","bg-white"); renderCurrentTab(); }
+    document.querySelectorAll(".tab-btn").forEach(btn=>btn.addEventListener("click",()=>switchTab(btn.getAttribute("data-tab"))));
+    loadData(); switchTab("dashboard");
+  </script>
+</body>
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    </html>
